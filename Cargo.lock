@@ -6461,6 +6461,7 @@ dependencies = [
  "serde_path_to_error",
  "sha2 0.10.9",
  "solidcraft-bookmarks",
+ "solidcraft-brand",
  "solidcraft-color",
  "solidcraft-control",
  "solidcraft-derive",

@@ -465,7 +465,7 @@ fn update_parent(session: &Session, file: &str, step: &mut PropagateStep, write:
         }
     };
     if opened.get("newer_file").is_some_and(|newer| !newer.is_null()) {
-        skipped(step, "saved by a newer SolidCraft: open and update it there");
+        skipped(step, solidcraft_brand::text("saved by a newer SolidCraft: open and update it there"));
         return;
     }
     // An importer plugin's code runs only with the user's go, and the app asks for the top-level

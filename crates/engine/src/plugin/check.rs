@@ -136,9 +136,9 @@ fn fix_for(field: &str) -> String {
         "id" => "Set \"id\" to 1 to 64 lowercase letters, digits and dashes, not starting or ending with a dash, such as \"gear-maker\".",
         "name" => "Give \"name\" 1 to 80 printable characters on one line.",
         "version" => "Use a version such as \"1.0.0\": at most 32 letters, digits, dots, dashes and plus signs.",
-        "min_host_version" => {
-            "Set \"min_host_version\" to the oldest supported SolidCraft version, such as \"0.1.0\". Update SolidCraft when the plugin needs a newer host."
-        }
+        "min_host_version" => solidcraft_brand::text(
+            "Set \"min_host_version\" to the oldest supported SolidCraft version, such as \"0.1.0\". Update SolidCraft when the plugin needs a newer host.",
+        ),
         "optional_capabilities" => {
             "List capabilities the plugin can do without as name@major.minor; query the granted capabilities before using one. Required capabilities belong in \"capabilities\"."
         }
@@ -167,9 +167,9 @@ fn fix_for(field: &str) -> String {
             "Give each folder a distinct lowercase name and ask for read, write or both: {\"name\": \"exports\", \"write\": true}."
         }
         "runtime.permissions.input_folder" => "Remove \"input_folder\": only an importer reads the folder of the file it opens.",
-        "runtime.permissions.net" => {
-            "Remove \"net\": SolidCraft gives plugins no network access. Read and write files through named folder grants instead."
-        }
+        "runtime.permissions.net" => solidcraft_brand::text(
+            "Remove \"net\": SolidCraft gives plugins no network access. Read and write files through named folder grants instead.",
+        ),
         "runtime.limits.fuel" => {
             "Set \"fuel\" to a positive number up to 10000000000000. Above Max plugin fuel, Install asks the user to approve it."
         }
@@ -225,7 +225,8 @@ fn host_problem(e: &HostError) -> CheckProblem {
             "capabilities",
             reason.clone(),
             format!(
-                "Rebuild the plugin against this SolidCraft's {API} WIT (crates/craft-plugin/wit/plugin.wit) and list the capabilities it serves: {}.",
+                "Rebuild the plugin against this {}'s {API} WIT (crates/craft-plugin/wit/plugin.wit) and list the capabilities it serves: {}.",
+                solidcraft_brand::NAME,
                 served()
             ),
         ),
@@ -235,7 +236,7 @@ fn host_problem(e: &HostError) -> CheckProblem {
         HostError::PermissionDenied { permission } if permission.starts_with("network import") => error_problem(
             "component",
             permission.clone(),
-            "Remove the network import: SolidCraft gives plugins no network access, so build without HTTP or socket crates.",
+            solidcraft_brand::text("Remove the network import: SolidCraft gives plugins no network access, so build without HTTP or socket crates."),
         ),
         HostError::LimitExceeded { limit } if limit.contains("manifest") => {
             error_problem("plugin.json", limit.clone(), "Keep plugin.json under 16 KiB: move long text into a README in the package.")

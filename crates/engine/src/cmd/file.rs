@@ -2600,8 +2600,8 @@ fn lock_file_advice(path: &str) -> Option<EngineError> {
     let lock = solidcraft_io::design_lock::read(&file.with_file_name(name))?;
     let now = solidcraft_io::design_lock::now_secs();
     let held = !lock.is_stale(now) && !matches!(lock.status(now), solidcraft_io::design_lock::LockStatus::Stale(_));
-    let holder = if held { format!(" (open in SolidCraft on {})", lock.host) } else { String::new() };
-    Some(EngineError::Other(format!("{path}: this is SolidCraft's lock file for {name}{holder}. Open {name} instead.")))
+    let holder = if held { format!(" (open in {} on {})", solidcraft_brand::NAME, lock.host) } else { String::new() };
+    Some(EngineError::Other(format!("{path}: this is {}'s lock file for {name}{holder}. Open {name} instead.", solidcraft_brand::NAME)))
 }
 
 /// Why a file read as a design could not be: with a design's own extension, what the reader said;
@@ -2619,7 +2619,8 @@ fn unreadable_design(path: &str, reason: &str) -> EngineError {
     }
     let kind = if extension.is_empty() { "this file".to_string() } else { format!(".{extension} files") };
     EngineError::Other(format!(
-        "{path}: SolidCraft can't open {kind}; export STEP (or another format it opens) from the program that made it, or an importer plugin can add this format (Preferences › Plugins) ({reason})"
+        "{path}: {} can't open {kind}; export STEP (or another format it opens) from the program that made it, or an importer plugin can add this format (Preferences › Plugins) ({reason})",
+        solidcraft_brand::NAME
     ))
 }
 
@@ -2906,9 +2907,9 @@ fn other_file_kind(path: &str) -> Option<&'static str> {
     } else if solidcraft_io::is_point_cloud_path(path) {
         Some("a point cloud")
     } else if solidcraft_io::is_drawing_path(path) {
-        Some("a SolidCraft drawing")
+        Some(solidcraft_brand::text("a SolidCraft drawing"))
     } else if solidcraft_io::is_template_path(path) {
-        Some("a SolidCraft drawing template")
+        Some(solidcraft_brand::text("a SolidCraft drawing template"))
     } else {
         None
     }
@@ -3373,7 +3374,7 @@ fn signature_report(report: &solidcraft_io::ProvenanceReport) -> SignatureReport
         solidcraft_io::ProvenanceStatus::NotCovered => ("not_covered", None),
         solidcraft_io::ProvenanceStatus::Invalid(why) => ("invalid", Some(why.clone())),
         solidcraft_io::ProvenanceStatus::Unsupported(version) => {
-            ("unsupported", Some(format!("a newer SolidCraft wrote this signature (format {version})")))
+            ("unsupported", Some(format!("a newer {} wrote this signature (format {version})", solidcraft_brand::NAME)))
         }
     };
     let records = report

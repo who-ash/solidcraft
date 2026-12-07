@@ -30,6 +30,23 @@ pub const ASCII_LOADER: bool = match option_env!("SOLIDCRAFT_LOADER") {
     None => false,
 };
 
+/// `text` with "SolidCraft" replaced by [`NAME`], for a fixed message a function hands out as
+/// `&'static str`. Unbranded, `text` itself; branded, each text is made once and kept for the run.
+pub fn text(text: &'static str) -> &'static str {
+    if NAME == DEFAULT_NAME || !text.contains(DEFAULT_NAME) {
+        return text;
+    }
+    static MADE: std::sync::Mutex<Vec<(&'static str, &'static str)>> = std::sync::Mutex::new(Vec::new());
+    let mut made = MADE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, branded)) = made.iter().find(|(from, _)| *from == text) {
+        return branded;
+    }
+    // ponytail: leaks one copy per distinct literal (a few dozen at most), never per call.
+    let branded: &'static str = Box::leak(text.replace(DEFAULT_NAME, NAME).into_boxed_str());
+    made.push((text, branded));
+    branded
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -40,5 +57,7 @@ mod tests {
         if option_env!("SOLIDCRAFT_BRAND_LOGO").is_none() {
             assert!(super::LOGO_PNG.is_none());
         }
+        assert_eq!(super::text("About SolidCraft"), format!("About {}", super::NAME));
+        assert_eq!(super::text("no name here"), "no name here");
     }
 }

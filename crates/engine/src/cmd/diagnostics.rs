@@ -282,7 +282,9 @@ fn report_issue(s: &mut Session, p: &Value) -> Result<Value> {
     if !crate::report_issue::host_attached() {
         return Err(bad(
             cmd,
-            "not supported yet: reports are filed from the SolidCraft app; connect to it (solidcraft-cli mcp --connect) instead of a headless session",
+            solidcraft_brand::text(
+                "not supported yet: reports are filed from the SolidCraft app; connect to it (solidcraft-cli mcp --connect) instead of a headless session",
+            ),
         ));
     }
     let id = crate::report_issue::submit(s.uid, p.clone());
@@ -291,7 +293,7 @@ fn report_issue(s: &mut Session, p: &Value) -> Result<Value> {
         ReportIssueReply {
             report: id,
             status: "pending".into(),
-            message: Some("SolidCraft is gathering the report; call diagnostics.report_issue_status for where it is.".into()),
+            message: Some(solidcraft_brand::text("SolidCraft is gathering the report; call diagnostics.report_issue_status for where it is.").into()),
             url: None,
             ticket: None,
             dropped: Vec::new(),

@@ -391,7 +391,7 @@ pub fn system_note(instructions: &str) -> String {
     if text.is_empty() {
         return SYSTEM_NOTE.to_string();
     }
-    format!("{SYSTEM_NOTE}\n\nThe user's custom instructions, set in SolidCraft's preferences:\n{text}")
+    format!("{SYSTEM_NOTE}\n\nThe user's custom instructions, set in {}'s preferences:\n{text}", solidcraft_brand::NAME)
 }
 
 /// The Claude Code adapter's own tools that reach the computer rather than the design: turned off

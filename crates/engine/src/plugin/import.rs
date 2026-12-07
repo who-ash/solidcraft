@@ -401,8 +401,10 @@ fn convert(
     let (imported, _, fresh) = run_importer(session, importer, path, options, consent, |session, imported| -> Result<Session> {
         #[cfg(all(feature = "plugins", any(target_arch = "x86_64", target_arch = "aarch64")))]
         {
-            let mut doc = solidcraft_io::read_imported_design(&imported.design)
-                .map_err(|e| HostError::InvalidInput { field: "design".into(), reason: format!("it wrote a design SolidCraft can't read: {e}") })?;
+            let mut doc = solidcraft_io::read_imported_design(&imported.design).map_err(|e| HostError::InvalidInput {
+                field: "design".into(),
+                reason: format!("it wrote a design {} can't read: {e}", solidcraft_brand::NAME),
+            })?;
             if let Some(stem) = Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned())
                 && doc.name.trim().is_empty()
             {
