@@ -14,6 +14,12 @@ services:
     build:
       context: ../..
       dockerfile: packaging/docker/Dockerfile
+      # Your own brand with `--build` (BRANDING.md); empty is SolidCraft's. The logo path is
+      # relative to the repository root.
+      args:
+        SOLIDCRAFT_BRAND_NAME: ${SOLIDCRAFT_BRAND_NAME:-}
+        SOLIDCRAFT_BRAND_LOGO: ${SOLIDCRAFT_BRAND_LOGO:-}
+        SOLIDCRAFT_LOADER: ${SOLIDCRAFT_LOADER:-}
     ports:
       - "${SOLIDCRAFT_PORT:-8080}:8080"
     restart: unless-stopped

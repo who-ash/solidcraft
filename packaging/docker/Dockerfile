@@ -5,6 +5,12 @@
 #   docker build -f packaging/docker/Dockerfile -t solidcraft-web .
 #   docker run --rm -p 8080:8080 solidcraft-web          then open http://localhost:8080/
 #
+# Your own brand (BRANDING.md), with the logo inside the repository:
+#
+#   docker build -f packaging/docker/Dockerfile -t acme-cad \
+#     --build-arg SOLIDCRAFT_BRAND_NAME="Acme CAD" --build-arg SOLIDCRAFT_BRAND_LOGO=branding/logo.png \
+#     --build-arg SOLIDCRAFT_LOADER=ascii .
+#
 # Or `docker compose up` with packaging/docker/compose.yaml. Saving designs needs HTTPS or
 # localhost (the browser's private file storage), so put a TLS reverse proxy in front of it on a
 # server; the site works under any URL path.
@@ -28,9 +34,15 @@ RUN rustup target add wasm32-unknown-unknown \
 WORKDIR /src
 COPY . .
 WORKDIR /src/apps/solidcraft-web
+# A branded build (BRANDING.md): the name, a logo path relative to the repository root, and
+# SOLIDCRAFT_LOADER=ascii. Empty, the site is SolidCraft's.
+ARG SOLIDCRAFT_BRAND_NAME=""
+ARG SOLIDCRAFT_BRAND_LOGO=""
+ARG SOLIDCRAFT_LOADER=""
 # Trunk downloads the wasm-bindgen and wasm-opt its build needs; its post-build hook writes sw.js.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
+    SOLIDCRAFT_BRAND_LOGO="${SOLIDCRAFT_BRAND_LOGO:+/src/$SOLIDCRAFT_BRAND_LOGO}" \
     trunk build --release
 
 FROM scratch AS site

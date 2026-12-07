@@ -18,6 +18,20 @@ cargo build -p solidcraft --release          # desktop
 (cd apps/solidcraft-web && trunk build --release)   # browser
 ```
 
+### Your own web instance (Docker)
+
+Put your logo in the repository (for example `branding/logo.png`), then on the server:
+
+```sh
+export SOLIDCRAFT_BRAND_NAME="Acme CAD" SOLIDCRAFT_BRAND_LOGO=branding/logo.png SOLIDCRAFT_LOADER=ascii
+docker compose -f packaging/docker/compose.yaml build
+docker compose -f packaging/docker/compose.yaml up -d      # http://<server>:8080
+```
+
+Set `image:` in `packaging/docker/compose.yaml` to your own name (it is SolidCraft's published
+image, which `docker compose pull` would bring back). Put an HTTPS reverse proxy in front: saving
+designs in the browser needs HTTPS or localhost.
+
 Cargo rebuilds what depends on these when they change. Unset them (or `cargo clean -p solidcraft-brand`)
 to go back.
 
