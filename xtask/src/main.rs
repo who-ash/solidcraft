@@ -233,6 +233,9 @@ commands:
                   matrix workers across the binaries in flight; explicit RUST_TEST_THREADS and
                   ACTION_MATRIX_JOBS overrides still win
   wasm            cargo check every library crate and the web app for wasm32-unknown-unknown
+  brand-logo IN OUT
+                  a branded build's logo (BRANDING.md): IN, a PNG or an SVG (drawn 1024 px
+                  square, centred), written as the PNG OUT for SOLIDCRAFT_BRAND_LOGO
   web-offline [DIR]
                   write the web build's service worker (sw.js: offline use, updates); run by
                   Trunk after release builds of apps/solidcraft-web, or on a built site in DIR
@@ -333,6 +336,7 @@ fn main() -> ExitCode {
         Some("plugin-examples") => plugin_examples::run(&root(), rest.contains(&"--run")),
         Some("plugin-ui") => cmd_plugin_ui(),
         Some("wasm") => cmd_wasm(),
+        Some("brand-logo") => web_brand::logo_png(rest.first().copied(), rest.get(1).copied()),
         Some("web-offline") => web_offline::run(&root(), rest.first().copied()),
         Some("web-offline-test") => {
             let site = rest.iter().position(|a| *a == "--site").and_then(|i| rest.get(i + 1)).copied();

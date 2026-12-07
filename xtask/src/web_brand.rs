@@ -8,6 +8,8 @@
 
 use std::path::Path;
 
+use image::ImageEncoder as _;
+
 const DEFAULT_NAME: &str = "SolidCraft";
 const ICONS: [&str; 3] = ["32x32", "256x256", "512x512"];
 /// The animated mark in index.html's loading screen, which the ASCII loader replaces.
@@ -50,4 +52,41 @@ pub fn apply(root: &Path, dir: &Path) -> Result<(), String> {
 fn replace_in(path: &Path, name: &str) -> Result<(), String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("web-brand: {}: {e}", path.display()))?;
     std::fs::write(path, text.replace(DEFAULT_NAME, name)).map_err(|e| format!("web-brand: {}: {e}", path.display()))
+}
+
+/// `cargo xtask brand-logo IN OUT`: the logo IN (a PNG, or an SVG drawn 1024 px square, centred)
+/// as the PNG OUT that `SOLIDCRAFT_BRAND_LOGO` takes.
+pub fn logo_png(input: Option<&str>, output: Option<&str>) -> Result<(), String> {
+    let (Some(input), Some(output)) = (input, output) else {
+        return Err("usage: cargo xtask brand-logo <logo.svg|logo.png> <out.png>".into());
+    };
+    let bytes = std::fs::read(input).map_err(|e| format!("brand-logo: {input}: {e}"))?;
+    let png = if bytes.starts_with(b"\x89PNG") {
+        bytes
+    } else {
+        let tree = resvg::usvg::Tree::from_data(&bytes, &resvg::usvg::Options::default())
+            .map_err(|e| format!("brand-logo: {input} is neither a PNG nor an SVG: {e}"))?;
+        const SIZE: u32 = 1024;
+        let mut pixmap = resvg::tiny_skia::Pixmap::new(SIZE, SIZE).ok_or("brand-logo: empty canvas")?;
+        let view = tree.size();
+        let scale = SIZE as f32 / view.width().max(view.height());
+        let (dx, dy) = ((SIZE as f32 - view.width() * scale) / 2.0, (SIZE as f32 - view.height() * scale) / 2.0);
+        resvg::render(&tree, resvg::tiny_skia::Transform::from_row(scale, 0.0, 0.0, scale, dx, dy), &mut pixmap.as_mut());
+        let rgba: Vec<u8> = pixmap
+            .pixels()
+            .iter()
+            .flat_map(|p| {
+                let c = p.demultiply();
+                [c.red(), c.green(), c.blue(), c.alpha()]
+            })
+            .collect();
+        let mut out = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut out)
+            .write_image(&rgba, SIZE, SIZE, image::ExtendedColorType::Rgba8)
+            .map_err(|e| format!("brand-logo: {e}"))?;
+        out
+    };
+    std::fs::write(output, png).map_err(|e| format!("brand-logo: {output}: {e}"))?;
+    println!("brand-logo: {output}");
+    Ok(())
 }

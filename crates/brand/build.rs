@@ -9,7 +9,8 @@ fn main() {
         Ok(path) if !path.is_empty() => {
             println!("cargo:rerun-if-changed={path}");
             match std::fs::read(&path) {
-                Ok(bytes) => bytes,
+                Ok(bytes) if bytes.starts_with(b"\x89PNG") => bytes,
+                Ok(_) => fail(&format!("SOLIDCRAFT_BRAND_LOGO={path} is not a PNG; `cargo xtask brand-logo {path} logo.png` makes one from an SVG")),
                 Err(e) => fail(&format!("SOLIDCRAFT_BRAND_LOGO={path}: {e}")),
             }
         }

@@ -40,17 +40,18 @@ ARG SOLIDCRAFT_BRAND_NAME=""
 ARG SOLIDCRAFT_BRAND_LOGO=""
 ARG SOLIDCRAFT_LOADER=""
 # Trunk downloads the wasm-bindgen and wasm-opt its build needs; its post-build hook writes sw.js.
-# The logo may be an https:// URL of a PNG, downloaded here, or a path in the repository.
+# The logo may be an https:// URL or a path in the repository, a PNG or an SVG; either becomes a
+# PNG (`cargo xtask brand-logo`).
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
+    logo=""; \
     case "$SOLIDCRAFT_BRAND_LOGO" in \
-      http://*|https://*) curl -fsSL --retry 3 -o /tmp/brand-logo.png "$SOLIDCRAFT_BRAND_LOGO" \
-        && [ "$(dd if=/tmp/brand-logo.png bs=1 skip=1 count=3 2>/dev/null)" = PNG ] \
-        || { echo "SOLIDCRAFT_BRAND_LOGO: could not download a PNG from $SOLIDCRAFT_BRAND_LOGO" >&2; exit 1; }; \
-        logo=/tmp/brand-logo.png ;; \
-      "") logo="" ;; \
-      *) logo="/src/$SOLIDCRAFT_BRAND_LOGO" ;; \
+      "") ;; \
+      http://*|https://*) curl -fsSL --retry 3 -o /tmp/brand-logo.src "$SOLIDCRAFT_BRAND_LOGO" \
+        || { echo "SOLIDCRAFT_BRAND_LOGO: could not download $SOLIDCRAFT_BRAND_LOGO" >&2; exit 1; } ;; \
+      *) cp "/src/$SOLIDCRAFT_BRAND_LOGO" /tmp/brand-logo.src ;; \
     esac \
+ && if [ -n "$SOLIDCRAFT_BRAND_LOGO" ]; then cargo xtask brand-logo /tmp/brand-logo.src /tmp/brand-logo.png && logo=/tmp/brand-logo.png; fi \
  && SOLIDCRAFT_BRAND_LOGO="$logo" trunk build --release
 
 FROM scratch AS site
