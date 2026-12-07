@@ -11,6 +11,9 @@ license = "(MIT OR Apache-2.0) AND LicenseRef-SolidCraft-Brand AND OFL-1.1"
 workspace = true
 
 [dependencies]
+# A branded build's logo in place of the mark (brand_mark).
+solidcraft-brand = { workspace = true }
+image = { workspace = true }
 # The kit the look is installed into: its icon set, glyph table, type families and theme files.
 solidcraft-ui-kit = { workspace = true }
 # The tokens the glyph painters draw with.

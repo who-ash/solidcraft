@@ -3527,9 +3527,9 @@ impl WindowTitle {
         Some(match name {
             Some(name) => {
                 let name = solidcraft_ui_text::Locale::for_language(language).given_name(name);
-                format!("{name}{} — SolidCraft", if dirty { " *" } else { "" })
+                format!("{name}{} — {}", if dirty { " *" } else { "" }, solidcraft_brand::NAME)
             }
-            None => "SolidCraft".into(),
+            None => solidcraft_brand::NAME.into(),
         })
     }
 }

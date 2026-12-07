@@ -6856,7 +6856,9 @@ name = "solidcraft-look"
 version = "0.57.0"
 dependencies = [
  "egui",
+ "image",
  "log",
+ "solidcraft-brand",
  "solidcraft-color",
  "solidcraft-theme",
  "solidcraft-ui-kit",
@@ -7039,6 +7041,7 @@ dependencies = [
  "sha2 0.10.9",
  "solidcore-record",
  "solidcraft-bookmarks",
+ "solidcraft-brand",
  "solidcraft-color",
  "solidcraft-control",
  "solidcraft-control-egui",

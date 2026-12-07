@@ -125,6 +125,12 @@ pub fn brand_mark_silhouette(p: &egui::Painter, c: Pos2, height: f32, ink: Color
 }
 
 fn brand_mark_styled(p: &egui::Painter, c: Pos2, height: f32, colours: [Color32; 3], edges: bool) {
+    // A branded build's logo (crates/brand) in place of the mark, `height` square.
+    if let Some(texture) = brand_logo(p.ctx()) {
+        let rect = egui::Rect::from_center_size(c, egui::vec2(height, height));
+        p.image(texture.id(), rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        return;
+    }
     let s = height / 412.217;
     let m = |pts: &[(f32, f32)]| -> Vec<egui::Pos2> { pts.iter().map(|&(x, y)| pos2(c.x + (x - 178.5) * s, c.y + (y - 206.1) * s)).collect() };
     // egui only fills convex shapes, so each face is a few overlapping convex pieces.
@@ -194,4 +200,20 @@ pub static GLYPHS: Glyphs = Glyphs {
 /// Make [`GLYPHS`] the glyphs the kit draws, once per process; calling it again does nothing.
 pub fn install() {
     solidcraft_ui_kit::icons::glyphs::install(&GLYPHS);
+}
+
+/// The branded build's logo as a texture, decoded once per context; `None` without one (or if it
+/// cannot be decoded, which leaves the mark).
+fn brand_logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let png = solidcraft_brand::LOGO_PNG?;
+    let id = egui::Id::unique("solidcraft-brand-logo");
+    if let Some(texture) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
+        return Some(texture);
+    }
+    let logo = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?;
+    let logo = logo.resize(128, 128, image::imageops::FilterType::Lanczos3).into_rgba8();
+    let size = [logo.width() as usize, logo.height() as usize];
+    let texture = ctx.load_texture("brand-logo", egui::ColorImage::from_rgba_unmultiplied(size, logo.as_raw()), egui::TextureOptions::LINEAR);
+    ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
+    Some(texture)
 }
