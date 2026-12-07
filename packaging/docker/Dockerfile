@@ -51,7 +51,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
         || { echo "SOLIDCRAFT_BRAND_LOGO: could not download $SOLIDCRAFT_BRAND_LOGO" >&2; exit 1; } ;; \
       *) cp "/src/$SOLIDCRAFT_BRAND_LOGO" /tmp/brand-logo.src ;; \
     esac \
- && if [ -n "$SOLIDCRAFT_BRAND_LOGO" ]; then cargo xtask brand-logo /tmp/brand-logo.src /tmp/brand-logo.png && logo=/tmp/brand-logo.png; fi \
+ && if [ -n "$SOLIDCRAFT_BRAND_LOGO" ]; then \
+      SOLIDCRAFT_BRAND_LOGO="" cargo xtask brand-logo /tmp/brand-logo.src /tmp/brand-logo.png && logo=/tmp/brand-logo.png; fi \
  && SOLIDCRAFT_BRAND_LOGO="$logo" trunk build --release
 
 FROM scratch AS site
