@@ -35,6 +35,13 @@ Set `image:` in `packaging/docker/compose.yaml` to your own name (it is SolidCra
 image, which `docker compose pull` would bring back). Put an HTTPS reverse proxy in front: saving
 designs in the browser needs HTTPS or localhost.
 
+### Built by GitHub Actions
+
+`.github/workflows/brand-image.yml` builds the image on every push to `feature/custom-branding` and
+pushes `ghcr.io/<owner>/solidcraft:latest`. Set the brand once as repository variables (Settings ›
+Secrets and variables › Actions › Variables): `SOLIDCRAFT_BRAND_NAME`, `SOLIDCRAFT_BRAND_LOGO`,
+`SOLIDCRAFT_LOADER`. Actions › Brand image › Run workflow builds with other values for one run.
+
 Cargo rebuilds what depends on these when they change. Unset them (or `cargo clean -p solidcraft-brand`)
 to go back.
 
