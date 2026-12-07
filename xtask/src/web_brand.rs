@@ -3,12 +3,16 @@
 //! (crates/brand); unset, the site is SolidCraft's as Trunk wrote it.
 //! - `SOLIDCRAFT_BRAND_NAME`: the name in the page title, link previews, loading text and manifest.
 //! - `SOLIDCRAFT_BRAND_LOGO`: a PNG copied over the favicon and install icons (browsers scale it).
-//! - `SOLIDCRAFT_LOADER=ascii`: assets/styles/web/loading-ascii.svg in place of the animated mark.
+//! - `SOLIDCRAFT_LOADER=ascii`: assets/styles/web/loading-ascii.js (a turning ASCII cube over a
+//!   progress bar) in place of the animated mark.
 
 use std::path::Path;
 
 const DEFAULT_NAME: &str = "SolidCraft";
 const ICONS: [&str; 3] = ["32x32", "256x256", "512x512"];
+/// The animated mark in index.html's loading screen, which the ASCII loader replaces.
+const LOGO_IMG: &str = r#"<img src="loading-logo.svg" alt="">"#;
+const LOADER_JS: &str = "loading-ascii.js";
 
 pub fn apply(root: &Path, dir: &Path) -> Result<(), String> {
     let var = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
@@ -27,8 +31,15 @@ pub fn apply(root: &Path, dir: &Path) -> Result<(), String> {
         println!("web-brand: logo {logo}");
     }
     if std::env::var("SOLIDCRAFT_LOADER").is_ok_and(|l| l.eq_ignore_ascii_case("ascii")) {
-        let from = root.join("assets/styles/web/loading-ascii.svg");
-        std::fs::copy(&from, dir.join("loading-logo.svg")).map_err(|e| format!("web-brand: {}: {e}", from.display()))?;
+        let from = root.join("assets/styles/web/loading-ascii.js");
+        std::fs::copy(&from, dir.join(LOADER_JS)).map_err(|e| format!("web-brand: {}: {e}", from.display()))?;
+        let index = dir.join("index.html");
+        let html = std::fs::read_to_string(&index).map_err(|e| format!("web-brand: {}: {e}", index.display()))?;
+        if !html.contains(LOGO_IMG) {
+            return Err(format!("web-brand: {} has no `{LOGO_IMG}` to put the ASCII loader in place of", index.display()));
+        }
+        let ascii = format!("<pre id=\"solidcraft_ascii\" aria-hidden=\"true\"></pre><script src=\"{LOADER_JS}\"></script>");
+        std::fs::write(&index, html.replace(LOGO_IMG, &ascii)).map_err(|e| format!("web-brand: {}: {e}", index.display()))?;
         println!("web-brand: ASCII loader");
     }
     Ok(())

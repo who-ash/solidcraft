@@ -8,7 +8,7 @@ browser build has none). With none of these set, the build is SolidCraft exactly
 |---|---|
 | `SOLIDCRAFT_BRAND_NAME` | The name in every interface message (all languages), the window title, the macOS menu and Quit item, crash/restart and start-up error messages, and in the browser build the page title, link previews, loading text and install manifest. |
 | `SOLIDCRAFT_BRAND_LOGO` | Absolute path to a square PNG (512 px or more). The window/taskbar icon, `solidcraft-cli icon`, and in the browser build the favicon and install icons. A path that can't be read stops the build. |
-| `SOLIDCRAFT_LOADER=ascii` | Spinners everywhere in the app turn into ASCII `\| / - \` frames, and the browser's loading screen becomes an ASCII cube with a bouncing bar (`assets/styles/web/loading-ascii.svg`) in place of the animated mark. |
+| `SOLIDCRAFT_LOADER=ascii` | Spinners everywhere in the app turn into ASCII `\| / - \` frames, and the browser's loading screen becomes a shaded ASCII cube turning over a progress bar with CAD load stages (`assets/styles/web/loading-ascii.js`) in place of the animated mark. |
 
 ```sh
 export SOLIDCRAFT_BRAND_NAME="Acme CAD"
