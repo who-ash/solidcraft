@@ -1,5 +1,6 @@
 //! Application mark: five faces with transparent gaps, shared by desktop, packaging and CLI.
-//! Geometry and colours are supplied here without reading application environment variables.
+//! Geometry and colours are supplied here without reading application environment variables;
+//! a branded build's logo, chosen at build time (crates/brand), replaces the mark.
 type P = (f32, f32);
 
 /// One face in that SVG's units: its outline, and its linear gradient from one point and
@@ -52,6 +53,12 @@ const BOUNDS: (f32, f32, f32, f32) = (116.406, 53.364, 791.188, 904.436);
 pub fn rgba(size: usize) -> Result<Vec<u8>, String> {
     if !(1..=2048).contains(&size) {
         return Err("icon size must be 1..=2048".into());
+    }
+    // A branded build's logo (`SOLIDCRAFT_BRAND_LOGO`, see crates/brand) in place of the drawn mark.
+    if let Some(png) = solidcraft_brand::LOGO_PNG {
+        let logo = image::load_from_memory_with_format(png, image::ImageFormat::Png).map_err(|e| format!("brand logo: {e}"))?;
+        let side = size as u32;
+        return Ok(logo.resize_exact(side, side, image::imageops::FilterType::Lanczos3).into_rgba8().into_raw());
     }
     // Coverage buffer at 4x4 samples per pixel (2x2 for big sizes), averaged down at the end.
     let ss = if size > 512 { 2 } else { 4 };
@@ -120,6 +127,9 @@ pub fn rgba(size: usize) -> Result<Vec<u8>, String> {
 mod tests {
     #[test]
     fn shared_mark_has_transparency_and_original_colors_at_window_and_package_sizes() {
+        if solidcraft_brand::LOGO_PNG.is_some() {
+            return; // a branded build draws its own logo, not the mark these check
+        }
         for size in [16, 24, 32, 48, 64, 128, 256] {
             let pixels = super::rgba(size).expect("valid size");
             assert_eq!(pixels.len(), size * size * 4);
@@ -135,6 +145,9 @@ mod tests {
     /// through the middle of the mark, and no opaque pixel is white.
     #[test]
     fn shared_mark_is_borderless() {
+        if solidcraft_brand::LOGO_PNG.is_some() {
+            return; // a branded build draws its own logo, not the mark these check
+        }
         let size = 256;
         let pixels = super::rgba(size).expect("valid size");
         let px = |x: usize, y: usize| pixels.as_chunks::<4>().0[y * size + x];

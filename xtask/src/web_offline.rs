@@ -33,6 +33,7 @@ pub fn run(root: &Path, dir: Option<&str>) -> Result<(), String> {
             let dir = PathBuf::from(
                 std::env::var("TRUNK_STAGING_DIR").map_err(|_| "web-offline: give the built site's directory (or run as Trunk's hook)")?,
             );
+            crate::web_brand::apply(root, &dir)?;
             if std::env::var("TRUNK_PROFILE").is_ok_and(|p| p != "release") {
                 retire(root, &dir)?;
                 println!("web-offline: debug build, {SW} retires a kept release build");

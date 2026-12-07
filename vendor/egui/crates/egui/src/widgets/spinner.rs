@@ -42,6 +42,15 @@ impl Spinner {
             let color = self
                 .color
                 .unwrap_or_else(|| ui.visuals().strong_text_color());
+            // SolidCraft: a build with `SOLIDCRAFT_LOADER=ascii` (see crates/brand) spins ASCII
+            // frames in place of the arc.
+            if option_env!("SOLIDCRAFT_LOADER").is_some_and(|l| l.eq_ignore_ascii_case("ascii")) {
+                const FRAMES: [&str; 4] = ["|", "/", "-", "\\"];
+                let frame = FRAMES[(ui.input(|i| i.time) * 10.0) as usize % FRAMES.len()];
+                let font = crate::FontId::monospace(rect.height().min(rect.width()));
+                ui.painter().text(rect.center(), crate::Align2::CENTER_CENTER, frame, font, color);
+                return;
+            }
             let radius = (rect.height().min(rect.width()) * 0.5) - 2.0;
             let n_points = (radius.round() as u32).clamp(8, 128);
             let time = ui.input(|i| i.time);

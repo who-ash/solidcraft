@@ -146,6 +146,16 @@ fn merged_locales() -> Result<(), String> {
         let latin = cyrillic.iter().map(|(id, text)| (id.clone(), Value::String(serbian_latin(text.as_str().unwrap_or_default())))).collect();
         catalogs.entry("sr-Latn".to_string()).or_insert(latin);
     }
+    // A branded build (`SOLIDCRAFT_BRAND_NAME`, see crates/brand) shows its own name in every
+    // message, every language included, without a catalog of its own.
+    println!("cargo:rerun-if-env-changed=SOLIDCRAFT_BRAND_NAME");
+    if let Some(brand) = std::env::var("SOLIDCRAFT_BRAND_NAME").ok().filter(|b| !b.is_empty() && b != "SolidCraft") {
+        for text in catalogs.values_mut().flat_map(|c| c.values_mut()) {
+            if let Value::String(t) = text {
+                *t = t.replace("SolidCraft", &brand);
+            }
+        }
+    }
     let out = std::path::Path::new(&std::env::var("OUT_DIR").map_err(|e| e.to_string())?).join("locales");
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     numbered_tables(&catalogs, &out)?;

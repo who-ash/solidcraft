@@ -37,6 +37,7 @@ mesh-convert = ["solidcraft-engine/mesh-convert"]
 cadir = ["solidcraft-engine/cadir"]
 
 [dependencies]
+solidcraft-brand = { workspace = true }
 solidcraft-engine = { workspace = true }
 solidcraft-control = { workspace = true }
 solidcraft-ui-egui = { workspace = true }

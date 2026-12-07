@@ -1,0 +1,9 @@
+[package]
+name = "solidcraft-brand"
+description = "The product name, logo and loader style a build shows, chosen at build time from SOLIDCRAFT_BRAND_NAME, SOLIDCRAFT_BRAND_LOGO and SOLIDCRAFT_LOADER"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

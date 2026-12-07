@@ -12,6 +12,7 @@
 //!
 //! The menu bar itself is macOS's; the entries and their ids build everywhere, so their tests run
 //! on every system.
+use solidcraft_brand::NAME as BRAND;
 
 use serde_json::{Value, json};
 use solidcraft_ui_egui::{
@@ -209,10 +210,10 @@ fn menu_bar(app: &SolveApp, recent: &[String]) -> MenuBar {
         .map(|h| Item::action(HELP_ID, help_label(app, h), "").with(json!({ "item": h })))
         .collect();
     MenuBar {
-        title: "SolidCraft".into(),
+        title: BRAND.into(),
         version: env!("CARGO_PKG_VERSION").into(),
         app: vec![item(&more("ui.preferences"), &FileAction::Settings), item(&more("ui.keyboard_shortcuts"), &FileAction::Shortcuts)],
-        quit: item(&format!("{} SolidCraft", solidcraft_ui_egui::tr!(app, "ui.quit")), &FileAction::Quit),
+        quit: item(&format!("{} {BRAND}", solidcraft_ui_egui::tr!(app, "ui.quit")), &FileAction::Quit),
         menus: vec![
             submenu("menu.file", solidcraft_ui_egui::tr!(app, "ui.file"), file),
             submenu("menu.edit", app.tr_label("Edit"), edit),

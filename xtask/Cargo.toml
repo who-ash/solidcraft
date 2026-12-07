@@ -6,6 +6,9 @@ license.workspace = true
 publish = false
 
 [dependencies]
+# app_icon.rs (crates/viewport) is built in by path: a branded build's logo for `app-icons`.
+solidcraft-brand = { workspace = true }
+image = { workspace = true }
 flate2 = "1.1"
 # `cargo xtask symbols`: read the symbols of a Mach-O, ELF or PE executable.
 object = "0.40"

@@ -16,6 +16,7 @@
 //!   When that fails too, a message box shows the error.
 //! - Otherwise the window's graphics are eframe's and wgpu's own: wgpu picks the backend and the
 //!   adapter, unless Preferences › Graphics or `WGPU_BACKEND` names the API.
+use solidcraft_brand::NAME as BRAND;
 
 use std::path::{Path, PathBuf};
 
@@ -729,9 +730,9 @@ pub fn max_file_size(value: Option<&str>) -> Result<u64, String> {
 
 /// The message shown when no window could be opened at all.
 pub fn no_window_message(error: &str, settings: Option<&Path>) -> String {
-    let folder = settings.map(|d| d.display().to_string()).unwrap_or_else(|| "the SolidCraft settings folder".into());
+    let folder = settings.map(|d| d.display().to_string()).unwrap_or_else(|| format!("the {BRAND} settings folder"));
     format!(
-        "SolidCraft could not open its window.\n\n{error}\n\n\
+        "{BRAND} could not open its window.\n\n{error}\n\n\
          The software renderer was tried too. Things to try:\n\
          - Install or update the graphics driver (on Windows, from the GPU maker's site rather than Windows Update).\n\
          - Over Remote Desktop or in a virtual machine, enable 3D acceleration or run it on the machine itself.\n\

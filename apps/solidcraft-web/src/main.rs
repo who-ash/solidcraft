@@ -295,6 +295,8 @@ fn view_memory_key() -> String {
 mod web {
     use std::rc::Rc;
 
+    use solidcraft_brand::NAME as BRAND;
+
     use solidcraft_engine::Session;
     use solidcraft_engine::io::vfs;
     use solidcraft_ui_egui::ui_kit::BackingTooltipExt as _;
@@ -316,7 +318,8 @@ mod web {
 
     /// The loading animation (assets/styles/web/loading-logo.svg) settles into the finished mark
     /// about 3.2 s after the page starts; this adds a short hold. The app doesn't land before it.
-    const LOADING_MIN_MS: f64 = 3600.0;
+    /// The ASCII loader (`SOLIDCRAFT_LOADER=ascii`) has no end frame to wait for.
+    const LOADING_MIN_MS: f64 = if solidcraft_brand::ASCII_LOADER { 0.0 } else { 3600.0 };
     /// The fade from the loading screen into the app.
     const LOADING_FADE_MS: i32 = 300;
 
@@ -1862,9 +1865,7 @@ mod web {
             if let Some(el) = document.get_element_by_id(LOADING_ID) {
                 match result {
                     Ok(()) => dismiss_loading(el),
-                    Err(e) => {
-                        el.set_inner_html(&format!("<p>SolidCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>"))
-                    }
+                    Err(e) => el.set_inner_html(&format!("<p>{BRAND} failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
                 }
             }
         });

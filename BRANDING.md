@@ -1,0 +1,44 @@
+# Custom branding
+
+A build can show another product name, logo and loader. Everything is chosen **when the app is
+built** (a desktop app opened from the Finder or Start menu sees no shell variables, and the
+browser build has none). With none of these set, the build is SolidCraft exactly as before.
+
+| Variable | Effect |
+|---|---|
+| `SOLIDCRAFT_BRAND_NAME` | The name in every interface message (all languages), the window title, the macOS menu and Quit item, crash/restart and start-up error messages, and in the browser build the page title, link previews, loading text and install manifest. |
+| `SOLIDCRAFT_BRAND_LOGO` | Absolute path to a square PNG (512 px or more). The window/taskbar icon, `solidcraft-cli icon`, and in the browser build the favicon and install icons. A path that can't be read stops the build. |
+| `SOLIDCRAFT_LOADER=ascii` | Spinners everywhere in the app turn into ASCII `\| / - \` frames, and the browser's loading screen becomes an ASCII cube with a bouncing bar (`assets/styles/web/loading-ascii.svg`) in place of the animated mark. |
+
+```sh
+export SOLIDCRAFT_BRAND_NAME="Acme CAD"
+export SOLIDCRAFT_BRAND_LOGO="$PWD/acme-logo.png"
+export SOLIDCRAFT_LOADER=ascii
+cargo build -p solidcraft --release          # desktop
+(cd apps/solidcraft-web && trunk build --release)   # browser
+```
+
+Cargo rebuilds what depends on these when they change. Unset them (or `cargo clean -p solidcraft-brand`)
+to go back.
+
+## Where it lives
+- `crates/brand`: `NAME`, `LOGO_PNG`, `ASCII_LOADER`, the constants the Rust code reads.
+- `crates/ui-egui/build.rs`: puts the name into the message catalogs as they are built.
+- `crates/viewport/src/app_icon.rs`: draws the logo instead of the mark.
+- `vendor/egui/crates/egui/src/widgets/spinner.rs`: the ASCII spinner (marked `SolidCraft:`).
+- `xtask/src/web_brand.rs`: the browser build's page, manifest, icons and loader (Trunk's post_build hook).
+
+## Deliberately unchanged
+Renaming these would break existing users' files and settings, or other tools that look for them:
+the settings folder and keychain entries, the app id and bundle id (`io.tangencylabs.solidcraft`),
+the `app: "SolidCraft"` tag in design files and the "not a SolidCraft design" checks, the STEP
+export header, HTTP user agents, log lines, the AI assistant/MCP texts, crate, binary and command
+names (`solidcraft-cli`), file extensions, and the browser page's canonical/og URLs.
+
+Not covered yet: installer icons (`.icns`, `.ico`, Linux hicolor PNGs under `assets/icons/app`)
+and the SpaceMouse panel's app name and icon.
+
+## Licence
+`LICENSE-BRAND` §3c: a fork or modified build given to others may not use the SolidCraft name,
+logo or app icon without the maintainers' written permission. Building with your own name and logo
+is how to stay within it.

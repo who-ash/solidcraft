@@ -1,4 +1,5 @@
 //! Bounded HTTPS or same-origin downloads, handed to the normal design-open command as clean copies.
+use solidcraft_brand::NAME as BRAND;
 use std::{cell::RefCell, rc::Rc};
 
 use js_sys::{Reflect, Uint8Array};
@@ -97,7 +98,7 @@ impl Download {
         if ok && app.session.path.as_deref() == Some(path.as_str()) {
             crate::adopt_linked_design(&mut app.session, name);
         } else if !ok && !cancelled {
-            app.set_status("Could not open design link: the downloaded file is not a valid SolidCraft design", true);
+            app.set_status(format!("Could not open design link: the downloaded file is not a valid {BRAND} design"), true);
         }
         let _ = vfs::remove(&path);
     }
