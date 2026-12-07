@@ -5,10 +5,10 @@
 #   docker build -f packaging/docker/Dockerfile -t solidcraft-web .
 #   docker run --rm -p 8080:8080 solidcraft-web          then open http://localhost:8080/
 #
-# Your own brand (BRANDING.md), with the logo inside the repository:
+# Your own brand (BRANDING.md); the logo is a PNG URL or a path in the repository:
 #
 #   docker build -f packaging/docker/Dockerfile -t acme-cad \
-#     --build-arg SOLIDCRAFT_BRAND_NAME="Acme CAD" --build-arg SOLIDCRAFT_BRAND_LOGO=branding/logo.png \
+#     --build-arg SOLIDCRAFT_BRAND_NAME="Acme CAD" --build-arg SOLIDCRAFT_BRAND_LOGO=https://example.com/logo.png \
 #     --build-arg SOLIDCRAFT_LOADER=ascii .
 #
 # Or `docker compose up` with packaging/docker/compose.yaml. Saving designs needs HTTPS or
@@ -34,16 +34,24 @@ RUN rustup target add wasm32-unknown-unknown \
 WORKDIR /src
 COPY . .
 WORKDIR /src/apps/solidcraft-web
-# A branded build (BRANDING.md): the name, a logo path relative to the repository root, and
+# A branded build (BRANDING.md): the name, the logo (a PNG URL or a path in the repository), and
 # SOLIDCRAFT_LOADER=ascii. Empty, the site is SolidCraft's.
 ARG SOLIDCRAFT_BRAND_NAME=""
 ARG SOLIDCRAFT_BRAND_LOGO=""
 ARG SOLIDCRAFT_LOADER=""
 # Trunk downloads the wasm-bindgen and wasm-opt its build needs; its post-build hook writes sw.js.
+# The logo may be an https:// URL of a PNG, downloaded here, or a path in the repository.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    SOLIDCRAFT_BRAND_LOGO="${SOLIDCRAFT_BRAND_LOGO:+/src/$SOLIDCRAFT_BRAND_LOGO}" \
-    trunk build --release
+    case "$SOLIDCRAFT_BRAND_LOGO" in \
+      http://*|https://*) curl -fsSL --retry 3 -o /tmp/brand-logo.png "$SOLIDCRAFT_BRAND_LOGO" \
+        && [ "$(dd if=/tmp/brand-logo.png bs=1 skip=1 count=3 2>/dev/null)" = PNG ] \
+        || { echo "SOLIDCRAFT_BRAND_LOGO: could not download a PNG from $SOLIDCRAFT_BRAND_LOGO" >&2; exit 1; }; \
+        logo=/tmp/brand-logo.png ;; \
+      "") logo="" ;; \
+      *) logo="/src/$SOLIDCRAFT_BRAND_LOGO" ;; \
+    esac \
+ && SOLIDCRAFT_BRAND_LOGO="$logo" trunk build --release
 
 FROM scratch AS site
 COPY --from=build /src/dist/web/ /

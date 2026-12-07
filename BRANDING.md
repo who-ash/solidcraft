@@ -20,7 +20,10 @@ cargo build -p solidcraft --release          # desktop
 
 ### Your own web instance (Docker)
 
-Put your logo in the repository (for example `branding/logo.png`), then on the server:
+`SOLIDCRAFT_BRAND_LOGO` is an `https://` URL of a PNG (downloaded during the image build) or a path in
+the repository such as `branding/logo.png`. SVG is not read: export a square PNG, 512 px or more.
+
+Then on the server:
 
 ```sh
 export SOLIDCRAFT_BRAND_NAME="Acme CAD" SOLIDCRAFT_BRAND_LOGO=branding/logo.png SOLIDCRAFT_LOADER=ascii
