@@ -11,8 +11,9 @@ control channel. No separate engine or server is started.
 | `solidcraft.commands()` | Discover commands, their parameters and current enablement |
 | `solidcraft.inspect(params?)` | Inspect the active document, optionally with `{measure: true}` |
 | `solidcraft.buttons()` | The mouse buttons the app holds now, as a pointer event's `buttons` bitmask (1 primary, 2 secondary, 4 middle); returns at once, not a promise |
+| `solidcraft.onTimeline(listener)` | Calls `listener` with each change to the feature timeline; returns a function that stops listening, not a promise |
 
-Every call but `buttons()` returns a promise. It resolves to the control reply's `result`, or rejects with an
+Every call but `buttons()` and `onTimeline()` returns a promise. It resolves to the control reply's `result`, or rejects with an
 `Error`. Omitted or `null` parameters become `{}`. Parameters must be JSON serializable and
 at most 16 MiB of JSON. At most 256 requests may be pending; excess requests reject without
 running. Requests run on the UI thread between frames. A hidden or suspended tab can delay
@@ -31,6 +32,24 @@ await solidcraft.execute("edit.undo");
 await solidcraft.execute("edit.redo");
 await solidcraft.request("ui.inspect");
 ```
+
+## Timeline changes
+
+`onTimeline` reports what changed in the feature tree after each frame that changed the document:
+
+```js
+const stop = solidcraft.onTimeline(e => console.log(e));
+// {seq: 3, document_id: "…", cause: "edit", changes: [
+//   {op: "added", id: 7, type: "Extrude", name: "Extrude 2", index: 3}
+// ], features: 4}
+stop();
+```
+
+`cause` is `edit`, `undo`, `redo` or `replaced` (another document opened or loaded). Each change's
+`op` is `added`, `removed`, `edited` (its parameters changed), `renamed` (with `from`), `moved`,
+`suppressed` or `unsuppressed`; `index` is its place in the timeline. Removals come first, then
+the timeline in order. A document change that leaves every feature as it was sends nothing,
+except `replaced`, which is always sent. Listening costs nothing until a listener is added.
 
 An agent with JavaScript evaluation access to this tab can make the same calls. The API does
 not register WebMCP tools or expose a network listener. Scripts executing in the page can use

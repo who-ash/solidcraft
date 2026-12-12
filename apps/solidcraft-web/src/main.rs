@@ -10,6 +10,8 @@
 #[cfg(target_arch = "wasm32")]
 mod api;
 #[cfg(any(target_arch = "wasm32", test))]
+mod timeline_events;
+#[cfg(any(target_arch = "wasm32", test))]
 mod channel;
 #[cfg(target_arch = "wasm32")]
 mod compute_worker;
@@ -1519,6 +1521,7 @@ mod web {
             self.app.logic(ctx);
             self.form_check_worker.poll(ctx);
             self.api.poll();
+            self.api.watch(&self.app.session);
             self.space_mouse.logic(&mut self.app, ctx);
             self.files_tick(ctx);
             self.store_view_memory();

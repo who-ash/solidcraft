@@ -7,6 +7,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use solidcraft_control::ControlRequest;
+use solidcraft_engine::Session;
+use solidcraft_engine::doc::{Document, Feature};
+use std::sync::Arc;
 use wasm_bindgen::{JsValue, closure::Closure};
 
 const MAX_PENDING: usize = 256;
@@ -23,6 +26,32 @@ pub struct Api {
     sender: Sender<ControlRequest>,
     pending: Rc<RefCell<Vec<Pending>>>,
     ctx: egui::Context,
+    timeline: Rc<RefCell<Timeline>>,
+}
+
+/// `solidcraft.onTimeline` (docs/browser-api.md): the listeners and the design they saw last.
+/// Holding the last document keeps its `Arc` shared, so any edit makes a new one and a frame
+/// with no change costs one pointer comparison.
+#[derive(Default)]
+struct Timeline {
+    listeners: Vec<js_sys::Function>,
+    seen: Option<Seen>,
+    seq: u64,
+}
+
+struct Seen {
+    doc: Arc<Document>,
+    document_id: String,
+    undo: usize,
+    redo: usize,
+}
+
+/// Everything but the name and suppression, which have entries of their own.
+fn same(a: &Feature, b: &Feature) -> bool {
+    let mut b = b.clone();
+    b.name.clone_from(&a.name);
+    b.suppressed = a.suppressed;
+    *a == b
 }
 
 fn params(value: &JsValue) -> Result<Value, String> {
@@ -42,13 +71,14 @@ fn error(message: &str) -> JsValue {
 
 impl Api {
     pub fn install(sender: Sender<ControlRequest>, ctx: egui::Context) -> Result<Self, JsValue> {
-        let api = Self { sender, pending: Rc::default(), ctx };
+        let api = Self { sender, pending: Rc::default(), ctx, timeline: Rc::default() };
         let object = js_sys::Object::new();
         let request = api.clone();
         let execute = api.clone();
         let commands = api.clone();
         let inspect = api.clone();
         let buttons = api.ctx.clone();
+        let on_timeline = api.timeline.clone();
         for (name, function) in [
             (
                 "request",
@@ -80,6 +110,24 @@ impl Api {
                 })
                 .into_js_value(),
             ),
+            // Calls `listener` once for every change to the design's timeline, with
+            // `{seq, document_id, cause, changes, features}`; returns a function that stops it.
+            (
+                "onTimeline",
+                Closure::<dyn Fn(js_sys::Function) -> JsValue>::new(move |listener: js_sys::Function| {
+                    on_timeline.borrow_mut().listeners.push(listener.clone());
+                    let timeline = on_timeline.clone();
+                    Closure::<dyn Fn()>::new(move || {
+                        let mut t = timeline.borrow_mut();
+                        t.listeners.retain(|l| l != &listener);
+                        if t.listeners.is_empty() {
+                            t.seen = None;
+                        }
+                    })
+                    .into_js_value()
+                })
+                .into_js_value(),
+            ),
         ] {
             js_sys::Reflect::set(&object, &name.into(), &function)?;
         }
@@ -105,6 +153,56 @@ impl Api {
             self.pending.borrow_mut().push(Pending { reply, resolve, reject });
             self.ctx.request_repaint();
         })
+    }
+
+    /// Tells `onTimeline`'s listeners what changed since the design they saw last: each feature
+    /// added, removed, edited, renamed, moved or (un)suppressed, and why (`edit`, `undo`, `redo`,
+    /// or `replaced` for another design opened in its place).
+    pub fn watch(&self, session: &Session) {
+        let mut t = self.timeline.borrow_mut();
+        if t.listeners.is_empty() {
+            return;
+        }
+        let now = Seen { doc: session.doc.clone(), document_id: session.document_id.clone(), undo: session.undo.len(), redo: session.redo.len() };
+        let Some(seen) = t.seen.take() else {
+            t.seen = Some(now);
+            return;
+        };
+        if Arc::ptr_eq(&seen.doc, &now.doc) && seen.document_id == now.document_id {
+            t.seen = Some(seen);
+            return;
+        }
+        let replaced = seen.document_id != now.document_id;
+        let cause = if replaced {
+            "replaced"
+        } else if now.redo > seen.redo && now.undo < seen.undo {
+            "undo"
+        } else if now.redo < seen.redo && now.undo > seen.undo {
+            "redo"
+        } else {
+            "edit"
+        };
+        let changes = crate::timeline_events::diff(
+            &seen.doc.features,
+            &now.doc.features,
+            |f| crate::timeline_events::Key { id: f.id, name: &f.name, kind: f.kind.type_name(), suppressed: f.suppressed },
+            same,
+        );
+        let features = now.doc.features.len();
+        let document_id = now.document_id.clone();
+        t.seen = Some(now);
+        if changes.is_empty() && !replaced {
+            return;
+        }
+        t.seq += 1;
+        let event = json!({"seq": t.seq, "document_id": document_id, "cause": cause, "changes": changes, "features": features});
+        let listeners = t.listeners.clone();
+        // Release the state before calling JavaScript, which can subscribe or stop.
+        drop(t);
+        let Ok(value) = js_sys::JSON::parse(&event.to_string()) else { return };
+        for listener in listeners {
+            let _ = listener.call1(&JsValue::UNDEFINED, &value);
+        }
     }
 
     pub fn poll(&self) {
