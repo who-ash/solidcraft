@@ -1379,6 +1379,29 @@ impl Drop for SolveApp {
 }
 
 impl SolveApp {
+    /// Every action after `seq` (commands with their parameters and result, and drags), for
+    /// the browser's `onCommand`: the newest sequence number and the actions, oldest first.
+    pub fn actions_after(&self, seq: u64) -> (u64, Vec<Value>) {
+        self.issue_report.feed.after(seq)
+    }
+
+    /// The command of the tool open now: a command dialog (Extrude, Fillet…), a sketch tool,
+    /// or the Change Parameters window.
+    pub fn open_tool(&self) -> Option<&'static str> {
+        self.dialog
+            .as_ref()
+            .and_then(dialogs::Dialog::command)
+            .or_else(|| self.tool.as_ref().map(|t| t.cmd))
+            .or_else(|| self.params.as_ref().map(|_| "params.dialog"))
+    }
+
+    /// Where the view looks from (target, yaw, pitch, roll, distance, field of view), to tell
+    /// when the person turns, zooms or pans it.
+    pub fn view_key(&self) -> [f64; 8] {
+        let c = &self.cam;
+        [c.target.x, c.target.y, c.target.z, c.yaw, c.pitch, c.roll, c.distance, c.fov]
+    }
+
     /// What a click on a face picks now, seen as the selection filter's `"face"`, `"body"` or
     /// `"component"`. In the Render workspace that is Render's own choice; elsewhere Modelling's
     /// selection mode ([`selection_mode::picks`]).

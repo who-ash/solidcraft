@@ -12,8 +12,9 @@ control channel. No separate engine or server is started.
 | `solidcraft.inspect(params?)` | Inspect the active document, optionally with `{measure: true}` |
 | `solidcraft.buttons()` | The mouse buttons the app holds now, as a pointer event's `buttons` bitmask (1 primary, 2 secondary, 4 middle); returns at once, not a promise |
 | `solidcraft.onTimeline(listener)` | Calls `listener` with each change to the feature timeline; returns a function that stops listening, not a promise |
+| `solidcraft.onCommand(listener)` | Calls `listener` with every action: each command, drag, tool opened or closed, and view gesture; returns a function that stops listening, not a promise |
 
-Every call but `buttons()` and `onTimeline()` returns a promise. It resolves to the control reply's `result`, or rejects with an
+Every call but `buttons()`, `onTimeline()` and `onCommand()` returns a promise. It resolves to the control reply's `result`, or rejects with an
 `Error`. Omitted or `null` parameters become `{}`. Parameters must be JSON serializable and
 at most 16 MiB of JSON. At most 256 requests may be pending; excess requests reject without
 running. Requests run on the UI thread between frames. A hidden or suspended tab can delay
@@ -50,6 +51,34 @@ stop();
 `suppressed` or `unsuppressed`; `index` is its place in the timeline. Removals come first, then
 the timeline in order. A document change that leaves every feature as it was sends nothing,
 except `replaced`, which is always sent. Listening costs nothing until a listener is added.
+
+## Every action
+
+`onCommand` reports what the person did, whether or not it changed the design:
+
+```js
+const stop = solidcraft.onCommand(e => console.log(e));
+// {seq: 1, kind: "tool_opened", command: "solid.extrude"}
+// {seq: 2, kind: "command", command: "solid.extrude", ok: true, params: {distance: "10 mm", …}}
+// {seq: 3, kind: "tool_closed", command: "solid.extrude", applied: true}
+// {seq: 4, kind: "view"}
+// {seq: 5, kind: "command", command: "solid.fillet", ok: false, error: "…"}
+stop();
+```
+
+`kind` is one of:
+
+- `command`: a command ran, from the toolbar, a menu, a shortcut or this API. It has `ok`, `error` when it
+  failed, and `params` as a problem report keeps them: the home folder written `~`, only the file's
+  name for commands that name files, and `params_omitted` past 2 KB of JSON.
+- `drag`: a drag of a part, a joint or a handle began. It is reported once, however many frames it runs.
+- `tool_opened` and `tool_closed`: a command dialog, a sketch tool or Change Parameters opened or closed.
+  `applied` says whether a command ran while it was open; `false` means it was cancelled.
+- `view`: the view began to turn, zoom or pan. It is reported once for each gesture, and not for a view
+  command's own animation.
+
+Reading the page's own state (`document.revision`, `document.export`, `document.inspect`) is not an
+action and isn't reported. Listening costs nothing until a listener is added.
 
 An agent with JavaScript evaluation access to this tab can make the same calls. The API does
 not register WebMCP tools or expose a network listener. Scripts executing in the page can use

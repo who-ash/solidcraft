@@ -117,6 +117,8 @@ pub struct ReportState {
     cad_focus: Option<egui::Id>,
     /// The commands run this session, for a report's recent steps (`ticket::record_step`).
     pub(crate) steps: std::collections::VecDeque<serde_json::Value>,
+    /// Every action, for the browser's `onCommand` (`ticket::ActionFeed`).
+    pub(crate) feed: ticket::ActionFeed,
 }
 
 /// How long a screenshot waits for a preview being computed before it shows it unfinished.
@@ -3752,6 +3754,32 @@ mod tests {
             drop(a);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The browser's `onCommand` reads every action: each command once with its parameters and
+    /// result, a failed one included, and a drag once however many frames it runs.
+    #[test]
+    fn action_feed_reports_every_command_and_each_drag_once() {
+        let mut app = app();
+        let (start, _) = app.actions_after(u64::MAX);
+        app.run("solid.box", json!({"length": 10, "width": 10, "height": 10})).unwrap();
+        assert!(app.run("solid.fillet", json!({"edges": [], "radius": -1})).is_err());
+        for _ in 0..5 {
+            app.finish_command("view.navigate", &Ok(json!({"continuous": true})));
+        }
+        app.run("select.clear", json!({})).unwrap();
+        app.finish_command("view.navigate", &Ok(json!({"continuous": true})));
+        let (end, items) = app.actions_after(start);
+        let ids: Vec<(&str, bool)> =
+            items.iter().map(|i| (i["command"].as_str().unwrap(), i.get("drag").is_some())).collect();
+        assert_eq!(
+            ids,
+            [("solid.box", false), ("solid.fillet", false), ("view.navigate", true), ("select.clear", false), ("view.navigate", true)]
+        );
+        assert_eq!(items[0]["params"]["length"], 10);
+        assert!(items[1]["ok"] == false && items[1]["error"].as_str().is_some());
+        assert_eq!(end, start + 5);
+        assert!(app.actions_after(end).1.is_empty());
     }
 
     /// "Recent steps" were empty: the report sent no steps at all. Every command the session

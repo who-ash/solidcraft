@@ -27,7 +27,33 @@ pub struct Api {
     pending: Rc<RefCell<Vec<Pending>>>,
     ctx: egui::Context,
     timeline: Rc<RefCell<Timeline>>,
+    actions: Rc<RefCell<Actions>>,
 }
+
+/// `solidcraft.onCommand` (docs/browser-api.md): the listeners and what they have been told.
+#[derive(Default)]
+struct Actions {
+    listeners: Vec<js_sys::Function>,
+    seen: Option<ActionsSeen>,
+    seq: u64,
+}
+
+struct ActionsSeen {
+    /// The action feed's sequence number already reported.
+    feed: u64,
+    /// The tool open, and whether a command ran while it was (its OK or Apply).
+    tool: Option<&'static str>,
+    tool_applied: bool,
+    view: [f64; 8],
+    /// When the view last moved (ms), and until when a view command's own animation is quiet.
+    view_moved_at: f64,
+    view_quiet_until: f64,
+}
+
+/// A view still this long before it moves again starts a new gesture (ms).
+const VIEW_GESTURE_GAP_MS: f64 = 400.0;
+/// How long a view command's camera animation is its own, not a gesture (ms).
+const VIEW_COMMAND_ANIMATION_MS: f64 = 1500.0;
 
 /// `solidcraft.onTimeline` (docs/browser-api.md): the listeners and the design they saw last.
 /// Holding the last document keeps its `Arc` shared, so any edit makes a new one and a frame
@@ -71,7 +97,7 @@ fn error(message: &str) -> JsValue {
 
 impl Api {
     pub fn install(sender: Sender<ControlRequest>, ctx: egui::Context) -> Result<Self, JsValue> {
-        let api = Self { sender, pending: Rc::default(), ctx, timeline: Rc::default() };
+        let api = Self { sender, pending: Rc::default(), ctx, timeline: Rc::default(), actions: Rc::default() };
         let object = js_sys::Object::new();
         let request = api.clone();
         let execute = api.clone();
@@ -79,6 +105,7 @@ impl Api {
         let inspect = api.clone();
         let buttons = api.ctx.clone();
         let on_timeline = api.timeline.clone();
+        let on_command = api.actions.clone();
         for (name, function) in [
             (
                 "request",
@@ -122,6 +149,25 @@ impl Api {
                         t.listeners.retain(|l| l != &listener);
                         if t.listeners.is_empty() {
                             t.seen = None;
+                        }
+                    })
+                    .into_js_value()
+                })
+                .into_js_value(),
+            ),
+            // Calls `listener` once for every action: each command (toolbar, menu, shortcut or
+            // this API) with its parameters and result, each drag, each tool opened and closed,
+            // and each turn, zoom or pan of the view; returns a function that stops it.
+            (
+                "onCommand",
+                Closure::<dyn Fn(js_sys::Function) -> JsValue>::new(move |listener: js_sys::Function| {
+                    on_command.borrow_mut().listeners.push(listener.clone());
+                    let actions = on_command.clone();
+                    Closure::<dyn Fn()>::new(move || {
+                        let mut a = actions.borrow_mut();
+                        a.listeners.retain(|l| l != &listener);
+                        if a.listeners.is_empty() {
+                            a.seen = None;
                         }
                     })
                     .into_js_value()
@@ -202,6 +248,75 @@ impl Api {
         let Ok(value) = js_sys::JSON::parse(&event.to_string()) else { return };
         for listener in listeners {
             let _ = listener.call1(&JsValue::UNDEFINED, &value);
+        }
+    }
+
+    /// Tells `onCommand`'s listeners every action since the last frame: commands and drags from
+    /// the app's action feed, a tool opened or closed (with whether it applied), and the start of
+    /// each turn, zoom or pan of the view.
+    pub fn watch_actions(&self, app: &solidcraft_ui_egui::SolveApp) {
+        let mut a = self.actions.borrow_mut();
+        if a.listeners.is_empty() {
+            return;
+        }
+        let now = js_sys::Date::now();
+        let tool = app.open_tool();
+        let view = app.view_key();
+        let Some(mut seen) = a.seen.take() else {
+            let feed = app.actions_after(u64::MAX).0;
+            a.seen = Some(ActionsSeen { feed, tool, tool_applied: false, view, view_moved_at: now, view_quiet_until: 0.0 });
+            return;
+        };
+        let mut events = Vec::new();
+        let (feed, items) = app.actions_after(seen.feed);
+        seen.feed = feed;
+        for mut item in items {
+            let drag = item.get("drag").is_some();
+            let command = item.get("command").and_then(Value::as_str).unwrap_or_default();
+            if command.starts_with("view.") {
+                seen.view_quiet_until = now + VIEW_COMMAND_ANIMATION_MS;
+            }
+            if seen.tool.is_some() && !drag && item.get("ok").and_then(Value::as_bool) == Some(true) {
+                seen.tool_applied = true;
+            }
+            if let Some(o) = item.as_object_mut() {
+                o.remove("drag");
+                o.insert("kind".into(), json!(if drag { "drag" } else { "command" }));
+            }
+            events.push(item);
+        }
+        if tool != seen.tool {
+            if let Some(old) = seen.tool {
+                events.push(json!({"kind": "tool_closed", "command": old, "applied": seen.tool_applied}));
+            }
+            if let Some(new) = tool {
+                events.push(json!({"kind": "tool_opened", "command": new}));
+            }
+            seen.tool = tool;
+            seen.tool_applied = false;
+        }
+        if view != seen.view {
+            if now - seen.view_moved_at > VIEW_GESTURE_GAP_MS && now > seen.view_quiet_until {
+                events.push(json!({"kind": "view"}));
+            }
+            seen.view = view;
+            seen.view_moved_at = now;
+        }
+        a.seen = Some(seen);
+        if events.is_empty() {
+            return;
+        }
+        let first = a.seq;
+        a.seq += events.len() as u64;
+        let listeners = a.listeners.clone();
+        // Release the state before calling JavaScript, which can subscribe or stop.
+        drop(a);
+        for (i, mut event) in events.into_iter().enumerate() {
+            event["seq"] = json!(first + i as u64 + 1);
+            let Ok(value) = js_sys::JSON::parse(&event.to_string()) else { continue };
+            for listener in &listeners {
+                let _ = listener.call1(&JsValue::UNDEFINED, &value);
+            }
         }
     }
 

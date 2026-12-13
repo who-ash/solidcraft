@@ -277,10 +277,47 @@ pub fn step(id: &str, params: Option<&Value>, error: Option<&str>, home: Option<
     s
 }
 
+/// Every action as the browser's `onCommand` reads it ([`SolveApp::actions_after`]): each
+/// command's step as a report keeps it, and a drag once however many frames it runs. Bounded,
+/// oldest first out; each item has a sequence number that only grows.
+#[derive(Default)]
+pub struct ActionFeed {
+    seq: u64,
+    items: std::collections::VecDeque<(u64, Value)>,
+    /// The drag under way, so its frames are one item.
+    drag: Option<String>,
+}
+
+/// Actions the feed keeps for a reader that fell behind.
+const MAX_FEED: usize = 512;
+
+impl ActionFeed {
+    fn push(&mut self, v: Value) {
+        self.seq += 1;
+        self.items.push_back((self.seq, v));
+        while self.items.len() > MAX_FEED {
+            self.items.pop_front();
+        }
+    }
+
+    /// The newest sequence number, and the actions after `seq`, oldest first.
+    pub fn after(&self, seq: u64) -> (u64, Vec<Value>) {
+        (self.seq, self.items.iter().filter(|(s, _)| *s > seq).map(|(_, v)| v.clone()).collect())
+    }
+}
+
 /// A command ran with the result `r`: it is one of the steps a report lists (`repro.steps`),
-/// opens, saves and selections included, and a line of the log. A gesture's frames are not.
+/// opens, saves and selections included, and a line of the log. A gesture's frames are not; the
+/// action feed keeps a gesture once.
 pub(crate) fn record_step(app: &mut SolveApp, id: &str, r: &Result<Value, String>) {
     if r.as_ref().is_ok_and(|v| v.get("continuous").and_then(Value::as_bool) == Some(true)) {
+        let feed = &mut app.issue_report.feed;
+        if feed.drag.as_deref() != Some(id) {
+            feed.drag = Some(id.to_string());
+            let mut s = step(id, None, None, None);
+            s["drag"] = json!(true);
+            feed.push(s);
+        }
         return;
     }
     match r {
@@ -288,8 +325,11 @@ pub(crate) fn record_step(app: &mut SolveApp, id: &str, r: &Result<Value, String
         Err(e) => log::warn!("command {id} failed: {e}"),
     }
     let home = super::home_text();
+    let s = step(id, None, r.as_ref().err().map(String::as_str), home.as_deref());
+    app.issue_report.feed.drag = None;
+    app.issue_report.feed.push(s.clone());
     let steps = &mut app.issue_report.steps;
-    steps.push_back(step(id, None, r.as_ref().err().map(String::as_str), home.as_deref()));
+    steps.push_back(s);
     while steps.len() > MAX_STEPS {
         steps.pop_front();
     }
@@ -304,6 +344,13 @@ pub(crate) fn step_params(app: &mut SolveApp, id: &str, params: &Value) {
     }
     let error = last.get("error").and_then(Value::as_str).map(str::to_string);
     *last = step(id, Some(params), error.as_deref(), super::home_text().as_deref());
+    let with_params = last.clone();
+    if let Some((_, item)) = app.issue_report.feed.items.back_mut()
+        && item.get("command").and_then(Value::as_str) == Some(id)
+        && item.get("drag").is_none()
+    {
+        *item = with_params;
+    }
 }
 
 /// The steps a crash report recorded before the crash (`recent_commands`), as a report carries them.
