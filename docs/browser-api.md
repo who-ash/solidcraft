@@ -63,6 +63,9 @@ const stop = solidcraft.onCommand(e => console.log(e));
 // {seq: 3, kind: "tool_closed", command: "solid.extrude", applied: true}
 // {seq: 4, kind: "view"}
 // {seq: 5, kind: "command", command: "solid.fillet", ok: false, error: "…"}
+// {seq: 6, kind: "tab", tab: "SURFACE"}
+// {seq: 7, kind: "hover", command: "surface.patch"}
+// {seq: 8, kind: "input", command: "surface.patch", params: [{command: "surface.patch", params: {…}}]}
 stop();
 ```
 
@@ -70,12 +73,16 @@ stop();
 
 - `command`: a command ran, from the toolbar, a menu, a shortcut or this API. It has `ok`, `error` when it
   failed, and `params` as a problem report keeps them: the home folder written `~`, only the file's
-  name for commands that name files, and `params_omitted` past 2 KB of JSON.
+  name for commands that name files, and `params_omitted` past 32 KB of JSON.
 - `drag`: a drag of a part, a joint or a handle began. It is reported once, however many frames it runs.
 - `tool_opened` and `tool_closed`: a command dialog, a sketch tool or Change Parameters opened or closed.
   `applied` says whether a command ran while it was open; `false` means it was cancelled.
 - `view`: the view began to turn, zoom or pan. It is reported once for each gesture, and not for a view
   command's own animation.
+- `tab`: the ribbon tab changed (`tab` is its name).
+- `hover`: the pointer rested on a toolbar button for 0.7 s (its tooltip's delay); once per rest.
+- `input`: values typed or picked in an open command dialog, once the person pauses for 0.8 s and
+  before the dialog closes. `params` is what OK would run then: each command with its parameters.
 
 Reading the page's own state (`document.revision`, `document.export`, `document.inspect`) is not an
 action and isn't reported. Listening costs nothing until a listener is added.

@@ -1395,6 +1395,24 @@ impl SolveApp {
             .or_else(|| self.params.as_ref().map(|_| "params.dialog"))
     }
 
+    /// The ribbon tab shown ("MODEL", "SURFACE", "SKETCH"…).
+    pub fn ribbon_tab(&self) -> &str {
+        &self.ui.tab
+    }
+
+    /// What the open command dialog's OK would run now, from the values typed and picked so far:
+    /// each command with its parameters. None with no dialog, or while it still waits for a pick.
+    pub fn tool_values(&self) -> Option<Value> {
+        let d = self.dialog.as_ref()?;
+        let runs = dialogs::apply_commands(self, d).ok()?;
+        Some(Value::Array(runs.into_iter().map(|(command, params)| serde_json::json!({"command": command, "params": params})).collect()))
+    }
+
+    /// The toolbar button drawn last frame under `at` (screen): its command ("solid.fillet").
+    pub fn button_at(at: egui::Pos2) -> Option<String> {
+        scenario::rects("button:").into_iter().rev().find(|(_, r)| r.contains(at)).map(|(name, _)| name["button:".len()..].to_string())
+    }
+
     /// Where the view looks from (target, yaw, pitch, roll, distance, field of view), to tell
     /// when the person turns, zooms or pans it.
     pub fn view_key(&self) -> [f64; 8] {

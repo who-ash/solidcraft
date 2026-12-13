@@ -1522,7 +1522,7 @@ mod web {
             self.form_check_worker.poll(ctx);
             self.api.poll();
             self.api.watch(&self.app.session);
-            self.api.watch_actions(&self.app);
+            self.api.watch_actions(&self.app, ctx.input(|i| i.pointer.hover_pos()));
             self.space_mouse.logic(&mut self.app, ctx);
             self.files_tick(ctx);
             self.store_view_memory();

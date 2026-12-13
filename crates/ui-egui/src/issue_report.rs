@@ -3782,6 +3782,25 @@ mod tests {
         assert!(app.actions_after(end).1.is_empty());
     }
 
+    /// The feed keeps parameters a report would drop (past 2 KB), and finds the toolbar button
+    /// under the pointer.
+    #[test]
+    fn action_feed_keeps_long_parameters_and_finds_hovered_buttons() {
+        let mut app = app();
+        let (start, _) = app.actions_after(u64::MAX);
+        let items: Vec<serde_json::Value> = (0..200).map(|i| json!({"type": "body", "name": format!("Body{i}")})).collect();
+        let _ = app.run("select.set", json!({"items": items}));
+        let (_, feed) = app.actions_after(start);
+        assert_eq!(feed[0]["params"]["items"].as_array().map(Vec::len), Some(200), "{}", feed[0]);
+        assert!(app.issue_report.steps.back().unwrap().get("params_omitted").is_some(), "a report still drops them");
+
+        let r = egui::Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(40.0, 30.0));
+        crate::scenario::clear_handles();
+        crate::scenario::publish_rect("button:solid.fillet", r);
+        assert_eq!(SolveApp::button_at(r.center()).as_deref(), Some("solid.fillet"));
+        assert_eq!(SolveApp::button_at(egui::pos2(200.0, 200.0)), None);
+    }
+
     /// "Recent steps" were empty: the report sent no steps at all. Every command the session
     /// ran goes, with its parameters, opens and selections included; a gesture's frames do not.
     #[test]

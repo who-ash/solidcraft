@@ -21,6 +21,8 @@ pub const LOG_BYTES: u64 = 128 << 10;
 pub const MAX_STEPS: usize = 50;
 /// A recent step's parameters longer than this (as JSON) are left out.
 const MAX_STEP_PARAMS: usize = 2048;
+/// The browser's action feed keeps parameters up to this size (JSON); a report keeps 2 KB.
+const MAX_FEED_PARAMS: usize = 32 * 1024;
 /// An unsent design left for recovery is attached in place of a new, empty one only when it was
 /// autosaved this recently (seconds).
 const RECOVERY_FRESH_SECS: u64 = 24 * 3600;
@@ -343,8 +345,19 @@ pub(crate) fn step_params(app: &mut SolveApp, id: &str, params: &Value) {
         return;
     }
     let error = last.get("error").and_then(Value::as_str).map(str::to_string);
-    *last = step(id, Some(params), error.as_deref(), super::home_text().as_deref());
-    let with_params = last.clone();
+    let home = super::home_text();
+    *last = step(id, Some(params), error.as_deref(), home.as_deref());
+    let mut with_params = last.clone();
+    if with_params.get("params_omitted").is_some() && serde_json::to_string(params).map_or(usize::MAX, |t| t.len()) <= MAX_FEED_PARAMS {
+        let mut p = params.clone();
+        if let Some(h) = home.as_deref() {
+            scrub(&mut p, h);
+        }
+        if let Some(o) = with_params.as_object_mut() {
+            o.remove("params_omitted");
+            o.insert("params".into(), p);
+        }
+    }
     if let Some((_, item)) = app.issue_report.feed.items.back_mut()
         && item.get("command").and_then(Value::as_str) == Some(id)
         && item.get("drag").is_none()

@@ -48,12 +48,29 @@ struct ActionsSeen {
     /// When the view last moved (ms), and until when a view command's own animation is quiet.
     view_moved_at: f64,
     view_quiet_until: f64,
+    /// The ribbon tab shown.
+    tab: String,
+    /// The toolbar button under the pointer, since when, and whether it was told.
+    hover: Option<String>,
+    hover_since: f64,
+    hover_told: bool,
+    /// The open dialog's values (what OK would run), when they last changed, when they were
+    /// last read, and the values last told (or found when the tool opened).
+    values: Option<Value>,
+    values_changed_at: f64,
+    values_read_at: f64,
+    values_told: Option<Value>,
 }
 
 /// A view still this long before it moves again starts a new gesture (ms).
 const VIEW_GESTURE_GAP_MS: f64 = 400.0;
 /// How long a view command's camera animation is its own, not a gesture (ms).
 const VIEW_COMMAND_ANIMATION_MS: f64 = 1500.0;
+/// A pointer resting this long on a toolbar button is a hover (its tooltip's delay, ms).
+const HOVER_MS: f64 = 700.0;
+/// Typed values still this long are told (ms); reading them runs at most this often.
+const VALUES_QUIET_MS: f64 = 800.0;
+const VALUES_READ_MS: f64 = 250.0;
 
 /// `solidcraft.onTimeline` (docs/browser-api.md): the listeners and the design they saw last.
 /// Holding the last document keeps its `Arc` shared, so any edit makes a new one and a frame
@@ -254,7 +271,7 @@ impl Api {
     /// Tells `onCommand`'s listeners every action since the last frame: commands and drags from
     /// the app's action feed, a tool opened or closed (with whether it applied), and the start of
     /// each turn, zoom or pan of the view.
-    pub fn watch_actions(&self, app: &solidcraft_ui_egui::SolveApp) {
+    pub fn watch_actions(&self, app: &solidcraft_ui_egui::SolveApp, pointer: Option<egui::Pos2>) {
         let mut a = self.actions.borrow_mut();
         if a.listeners.is_empty() {
             return;
@@ -262,12 +279,48 @@ impl Api {
         let now = js_sys::Date::now();
         let tool = app.open_tool();
         let view = app.view_key();
+        let tab = app.ribbon_tab().to_string();
+        let hover = pointer.and_then(solidcraft_ui_egui::SolveApp::button_at);
         let Some(mut seen) = a.seen.take() else {
             let feed = app.actions_after(u64::MAX).0;
-            a.seen = Some(ActionsSeen { feed, tool, tool_applied: false, view, view_moved_at: now, view_quiet_until: 0.0 });
+            let values = app.tool_values();
+            a.seen = Some(ActionsSeen {
+                feed,
+                tool,
+                tool_applied: false,
+                view,
+                view_moved_at: now,
+                view_quiet_until: 0.0,
+                tab,
+                hover: None,
+                hover_since: now,
+                hover_told: false,
+                values_told: values.clone(),
+                values,
+                values_changed_at: now,
+                values_read_at: now,
+            });
             return;
         };
         let mut events = Vec::new();
+        // Values typed or picked in the open dialog, once the person pauses (and before the
+        // dialog closes, so values typed and then cancelled are kept too).
+        if tool == seen.tool && now - seen.values_read_at >= VALUES_READ_MS {
+            seen.values_read_at = now;
+            let values = app.tool_values();
+            if values != seen.values {
+                seen.values = values;
+                seen.values_changed_at = now;
+            }
+        }
+        if let Some(command) = seen.tool
+            && seen.values.is_some()
+            && seen.values != seen.values_told
+            && (tool != seen.tool || now - seen.values_changed_at >= VALUES_QUIET_MS)
+        {
+            events.push(json!({"kind": "input", "command": command, "params": seen.values}));
+            seen.values_told = seen.values.clone();
+        }
         let (feed, items) = app.actions_after(seen.feed);
         seen.feed = feed;
         for mut item in items {
@@ -294,6 +347,25 @@ impl Api {
             }
             seen.tool = tool;
             seen.tool_applied = false;
+            // The new tool's starting values are its defaults, not typed.
+            seen.values = app.tool_values();
+            seen.values_told = seen.values.clone();
+            seen.values_changed_at = now;
+        }
+        if tab != seen.tab {
+            events.push(json!({"kind": "tab", "tab": tab}));
+            seen.tab = tab;
+        }
+        if hover != seen.hover {
+            seen.hover = hover;
+            seen.hover_since = now;
+            seen.hover_told = false;
+        } else if let Some(command) = &seen.hover
+            && !seen.hover_told
+            && now - seen.hover_since >= HOVER_MS
+        {
+            events.push(json!({"kind": "hover", "command": command}));
+            seen.hover_told = true;
         }
         if view != seen.view {
             if now - seen.view_moved_at > VIEW_GESTURE_GAP_MS && now > seen.view_quiet_until {
