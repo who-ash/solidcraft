@@ -65,3 +65,42 @@ jobs:
             -t "$image:latest" -t "$image:${GITHUB_SHA::12}" \
             --push .
           echo "Pushed $image:latest and $image:${GITHUB_SHA::12}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the static site to R2
+        # The image's /srv/solidcraft, uploaded with the headers packaging/docker/nginx.conf sends.
+        # Skipped until the R2_BUCKET variable is set (plus R2_ACCOUNT_ID, and the R2_ACCESS_KEY_ID /
+        # R2_SECRET_ACCESS_KEY secrets from an R2 API token with write access to that bucket).
+        if: ${{ vars.R2_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+          AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+          BUCKET: s3://${{ vars.R2_BUCKET }}
+          ENDPOINT: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/solidcraft:${GITHUB_SHA::12}"
+          docker pull -q "$image"
+          id=$(docker create "$image") && docker cp "$id:/srv/solidcraft" site && docker rm "$id"
+          cd site
+          put() { aws s3 cp --only-show-errors --endpoint-url "$ENDPOINT" "$@"; }
+          immutable="public, max-age=31536000, immutable"
+          hashed='-[0-9a-f]{8,16}(_bg)?\.(js|wasm|css)$'
+          # Hashed files first: they never change, and old ones stay for tabs still on an older build.
+          find . -type f -printf '%P\n' | grep -E -- "$hashed" | while read -r f; do
+            if [[ $f == *.wasm ]]; then   # pre-gzipped, as nginx's gzip did (~205 MB -> ~80 MB)
+              gzip -9 -n -c "$f" > /tmp/app.wasm.gz
+              put /tmp/app.wasm.gz "$BUCKET/$f" --content-type application/wasm --content-encoding gzip --cache-control "$immutable"
+            else
+              put "$f" "$BUCKET/$f" --cache-control "$immutable"
+            fi
+          done
+          # Then everything else, no-cache; index.html, sw.js and build.json last, so they only
+          # point at files already uploaded.
+          find . -type f -printf '%P\n' | grep -Ev -- "$hashed" \
+            | awk '{ print ($0 ~ /^(index\.html|sw\.js|build\.json)$/ ? 1 : 0) "\t" $0 }' | sort | cut -f2- \
+            | while read -r f; do
+                type=(); [[ $f == *.webmanifest ]] && type=(--content-type application/manifest+json)
+                put "$f" "$BUCKET/$f" "${type[@]}" --cache-control "no-cache"
+              done
+          echo "Published the site to $BUCKET" >> "$GITHUB_STEP_SUMMARY"
